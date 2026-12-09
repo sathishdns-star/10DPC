@@ -3,7 +3,7 @@ cricbuzz_score.py
 Week 1 · Day 3 · Task 1 - Capture a live cricket score with Playwright.
 
 What it does:
-  1. Opens the Cricbuzz live-scores page with Playwright's sync API.
+  1. Opens the Cricbuzz home page (https://www.cricbuzz.com/) with Playwright's sync API.
   2. Waits (no fixed sleep) until the Australia vs New Zealand match card
      and its score line are visible.
   3. Prints the score text to the terminal.
@@ -19,7 +19,7 @@ import sys
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 
-URL = "https://www.cricbuzz.com/cricket-match/live-scores"
+URL = "https://www.cricbuzz.com/"
 TEAM_A = "Australia"
 TEAM_B = "New Zealand"
 WAIT_MS = 15_000  # maximum time to wait for the element, not a fixed sleep
@@ -28,8 +28,8 @@ WAIT_MS = 15_000  # maximum time to wait for the element, not a fixed sleep
 # SELECTORS - found by inspecting the page myself (see the evidence notes).
 #
 # How I found them (fill in the TODO lines before running):
-#   1. Opened https://www.cricbuzz.com/cricket-match/live-scores in Chrome
-#      while the Australia vs New Zealand match was live.
+#   1. Opened https://www.cricbuzz.com/ in Chrome while the Australia vs New Zealand
+#      match was live. The live match carousel is on the home page.
 #   2. Right-clicked the match card -> Inspect.
 #      Element seen:   <a href="/live-cricket-scores/151217/aus-vs-nz-1st-test-new-zealand-tour-of-australia-2026-27"
 #                       class="w-[300px] wb:w-[250px] bg-cbWhite flex flex-col p-3 gap-1"
