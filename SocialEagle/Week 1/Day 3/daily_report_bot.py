@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
 """
-daily_report_bot.py - PyAutoGUI bot for the daily status report.
+daily_report_bot.py - PyAutoGUI bot for the daily status report (macOS, Numbers).
 
-What it does, in order:
-  1. Opens Chrome, loads a public weather page, selects all, copies the text,
-     and reads the temperature from the clipboard.
-  2. Opens Microsoft Excel, creates a new workbook, and types a header row and
-     one data row: run-time date & time | temperature | comment.
-  3. Saves daily_report_YYYY-MM-DD.xlsx and a screenshot of the sheet.
+Steps it follows:
+  1. Open Chrome.
+  2. Open a new tab.
+  3. Search "Weather in chennai".
+  4. Find the "Chennai, Tamil Nadu, India Weather forecast" result.
+  5. Click it and land on the AccuWeather page.
+  6. Screenshot the landing page.
+  7. Open Numbers.
+  8. Create a new row: date & time, fetched temperature, comment.
+  9. Save the sheet as daily_report_YYYY-MM-DD.xlsx.
+ 10. Screenshot the sheet and save it as pyautogui_outcome.png.
 
-Run:
-    python daily_report_bot.py
-    python daily_report_bot.py --city Madurai --comment "Site visit day"
+Setup before the first run:
+  * pip install pyautogui pyperclip opencv-python
+  * Give Terminal (or your IDE) Accessibility and Screen Recording permission.
+  * Put a crop of the search result link in the same folder as this file,
+    named accuweather_result.png (see the note at RESULT_IMAGE). Without it,
+    the bot opens the AccuWeather URL directly and logs a warning.
 
+Run:    python3 daily_report_bot.py
 Keep hands off the mouse and keyboard while it runs.
 Moving the mouse into a screen corner stops the bot (PyAutoGUI fail-safe).
 """
-import pyperclip; 
-import argparse
+
 import datetime as dt
 import logging
 import os
@@ -30,30 +38,32 @@ import time
 import pyautogui
 import pyperclip
 
-try:
-    import pygetwindow as gw  # used for window focus checks on Windows
-except ImportError:
-    gw = None
-
 # ---------------- settings you may want to change ----------------
 REPORT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "daily_reports")
-DEFAULT_CITY = "Chennai"
-WEATHER_URL = "https://wttr.in/{city}?format=3"  # one plain-text line, easy to copy
+HERE = os.path.dirname(os.path.abspath(__file__))
 
-APP_LAUNCH_WAIT = 6      # seconds for an app to open after the search
-PAGE_LOAD_WAIT = 5       # seconds for a web page to finish loading
-COPY_RETRIES = 3         # copy again if the clipboard has no temperature yet
-CLIPBOARD_TIMEOUT = 6    # seconds to wait for the clipboard to fill
+SEARCH_QUERY = "Weather in chennai"
+LANDING_URL = "https://www.accuweather.com/en/in/chennai/206671/weather-forecast/206671"
+# A small screenshot of the "Chennai, Tamil Nadu, India Weather forecast" link on
+# the Google results page, taken once on your Mac and saved next to this file.
+# The bot looks for it on screen and clicks it. Retina displays can need a
+# fresh crop taken at the same zoom level.
+RESULT_IMAGE = os.path.join(HERE, "accuweather_result.png")
+COMMENT = "Chennai weather is going to be awesome"
 HEADER = ["Timestamp", "Temperature C", "Comment"]
+
+APP_LAUNCH_WAIT = 6      # seconds for an app to open after the Spotlight search
+PAGE_LOAD_WAIT = 5       # seconds for a web page to finish loading
+CLIPBOARD_TIMEOUT = 6    # seconds to wait for the clipboard to fill
+MATCH_TRIES = 3          # times to look for the search result on screen
 
 # ---------------- platform details ----------------
 OS = platform.system()   # "Darwin" (macOS), "Windows", "Linux"
 MOD = "command" if OS == "Darwin" else "ctrl"
-APPS = {
-    "chrome": {"mac": "Google Chrome", "win": "Chrome", "title": "Google Chrome"},
-    "excel":  {"mac": "Microsoft Excel", "win": "Excel", "title": "Excel"},
-}
-TEMP_RE = re.compile(r"([+-]?\d+(?:\.\d+)?)\s*°\s*C")
+CHROME = "Google Chrome"
+NUMBERS = "Numbers"
+TEMP_RE = re.compile(r"Current Weather.*?(-?\d+)\s*°", re.S)
+ANY_TEMP_RE = re.compile(r"(-?\d+)\s*°")
 SENTINEL = "<<clipboard-empty>>"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
@@ -63,8 +73,8 @@ pyautogui.FAILSAFE = True   # slam the mouse into a corner to abort
 pyautogui.PAUSE = 0.4       # small pause after every PyAutoGUI call
 
 
-def app_name(key):
-    return APPS[key]["mac"] if OS == "Darwin" else APPS[key]["win"]
+class BotStop(RuntimeError):
+    """Raised when the bot cannot continue safely."""
 
 
 def pause(seconds, why=""):
@@ -74,7 +84,7 @@ def pause(seconds, why=""):
 
 
 # ---------------- opening and focusing apps ----------------
-def frontmost_mac():
+def frontmost_app():
     result = subprocess.run(
         ["osascript", "-e",
          'tell application "System Events" to get name of first process whose frontmost is true'],
@@ -82,46 +92,25 @@ def frontmost_mac():
     return result.stdout.strip()
 
 
-def launch_app(key):
-    """Open an app the way a person does: Spotlight on macOS, Start search on Windows."""
-    if OS == "Darwin":
-        pyautogui.hotkey("command", "space")
-    else:
-        pyautogui.press("win")
-    pause(1, "search box opening")
-    pyautogui.write(app_name(key), interval=0.05)
-    pause(1.5)
-    pyautogui.press("enter")
-    pause(APP_LAUNCH_WAIT, f"waiting for {app_name(key)} to open")
+def launch_app(name):
+    """Open an app with macOS 'open -a'. Cmd+Space was not reliable on this Mac, so keystrokes went to Terminal."""
+    subprocess.run(["open", "-a", name], check=False)
+    pause(APP_LAUNCH_WAIT, f"waiting for {name} to open")
 
 
-def focus_app(key, tries=5):
+def focus_app(name, tries=5):
     """Bring the app to the front and confirm it. Keys are only typed after this returns True."""
     for attempt in range(1, tries + 1):
-        if OS == "Darwin":
-            subprocess.run(["osascript", "-e", f'tell application "{app_name(key)}" to activate'])
-            pause(1)
-            if frontmost_mac() == app_name(key):
-                return True
-        elif gw is not None:
-            wins = gw.getWindowsWithTitle(APPS[key]["title"])
-            if wins:
-                win = wins[0]
-                if win.isMinimized:
-                    win.restore()
-                try:
-                    win.activate()
-                except Exception:
-                    pass  # Windows sometimes refuses focus; the check below decides
-                pause(1)
-                if win.isActive:
-                    return True
-        log.warning("%s is not in front yet (attempt %d of %d)", app_name(key), attempt, tries)
+        subprocess.run(["osascript", "-e", f'tell application "{name}" to activate'])
+        pause(1)
+        if frontmost_app() == name:
+            return True
+        log.warning("%s is not in front yet (attempt %d of %d)", name, attempt, tries)
         pause(2)
     return False
 
 
-# ---------------- Chrome: fetch the data ----------------
+# ---------------- clipboard helpers ----------------
 def wait_for_clipboard(timeout=CLIPBOARD_TIMEOUT):
     end = time.time() + timeout
     while time.time() < end:
@@ -132,119 +121,172 @@ def wait_for_clipboard(timeout=CLIPBOARD_TIMEOUT):
     return ""
 
 
-def fetch_temperature(city):
-    """Load the weather page, select all, copy, and parse the temperature."""
-    url = WEATHER_URL.format(city=city)
-    pyautogui.hotkey(MOD, "l")          # focus the address bar
+# ---------------- Step 1-2: Chrome and a new tab ----------------
+def open_chrome_and_new_tab():
+    launch_app(CHROME)
+    if not focus_app(CHROME):
+        raise BotStop("Chrome did not come to the front, so the bot stopped before typing anything.")
+    pyautogui.hotkey(MOD, "t")         # new tab
+    pause(1.5, "new tab opening")
+
+
+# ---------------- Step 3-5: search and open the AccuWeather page ----------------
+def search_weather():
+    pyautogui.hotkey(MOD, "l")         # address bar (Chrome also uses it for search)
     pause(0.5)
-    pyautogui.write(url, interval=0.02)
+    pyautogui.write(SEARCH_QUERY, interval=0.03)
     pyautogui.press("enter")
-    pause(PAGE_LOAD_WAIT, f"loading {url}")
+    pause(PAGE_LOAD_WAIT, f"searching for '{SEARCH_QUERY}'")
 
+
+def locate_on_screen(image_path):
+    try:
+        return pyautogui.locateCenterOnScreen(image_path, confidence=0.8)
+    except NotImplementedError:
+        # confidence matching needs opencv-python; exact matching works without it
+        return pyautogui.locateCenterOnScreen(image_path)
+
+
+def open_landing_page():
+    """Click the AccuWeather result from the search page. Falls back to the URL if it cannot be found."""
+    if os.path.exists(RESULT_IMAGE):
+        for attempt in range(1, MATCH_TRIES + 1):
+            spot = locate_on_screen(RESULT_IMAGE)
+            if spot:
+                pyautogui.click(spot)
+                pause(PAGE_LOAD_WAIT, "opening the AccuWeather page")
+                return
+            log.warning("Search result not on screen yet (attempt %d of %d)", attempt, MATCH_TRIES)
+            pause(2)
+    else:
+        log.warning("No %s found, so the bot will open the AccuWeather URL directly.", RESULT_IMAGE)
+
+    log.warning("Opening the AccuWeather page by URL instead of clicking the search result.")
+    pyautogui.hotkey(MOD, "l")
+    pause(0.5)
+    pyautogui.write(LANDING_URL, interval=0.02)
+    pyautogui.press("enter")
+    pause(PAGE_LOAD_WAIT, "loading the AccuWeather page")
+
+
+def screenshot_landing_page():
+    pause(1, "letting the landing page finish drawing")
+    path = os.path.join(REPORT_DIR, "accuweather_landing_page.png")
+    pyautogui.screenshot().save(path)
+    log.info("Saved landing page screenshot: %s", path)
+
+
+def read_current_temperature():
+    """Close any overlay, select all on the landing page, copy, and find the current temperature."""
     width, height = pyautogui.size()
-    pyautogui.click(width // 2, height // 2)  # click plain page text so keys go to the page
-
-    for attempt in range(1, COPY_RETRIES + 1):
+    for attempt in range(1, 4):
+        pyautogui.press("escape")          # closes most cookie/ad overlays
+        pause(0.5)
+        pyautogui.click(width // 4, height // 4)  # a plain spot on the page, away from the centre
+        pause(0.5)
         pyperclip.copy(SENTINEL)
         pyautogui.hotkey(MOD, "a")
         pause(0.5)
         pyautogui.hotkey(MOD, "c")
         text = wait_for_clipboard()
-        match = TEMP_RE.search(text)
+        match = TEMP_RE.search(text) or ANY_TEMP_RE.search(text)
         if match:
-            return float(match.group(1)), text.strip()
-        log.warning("No temperature found (attempt %d of %d); the page may still be loading",
-                    attempt, COPY_RETRIES)
+            return int(match.group(1)), text
+        if text:
+            log.warning("Copied text had no temperature (attempt %d of 3): %r", attempt, text[:120])
+        else:
+            log.warning("Clipboard never changed, so Cmd+C did not reach the page (attempt %d of 3)", attempt)
         pause(PAGE_LOAD_WAIT)
-    raise RuntimeError("Could not copy the temperature from the page.")
+    fail_png = os.path.join(REPORT_DIR, "copy_failed_screen.png")
+    pyautogui.screenshot().save(fail_png)
+    raise BotStop(f"Could not copy the current temperature. Screenshot of what the bot saw: {fail_png}")
 
 
-def make_comment(temp):
-    """Short comment picked from the temperature. Use --comment to write your own."""
-    if temp >= 35:
-        return "Very hot - stay hydrated"
-    if temp >= 25:
-        return "Good for outdoor activities"
-    if temp >= 18:
-        return "Pleasant - carry a light layer"
-    return "Cool - dress warmly"
-
-
-# ---------------- Excel: write the row and save ----------------
+# ---------------- Step 7-8: Numbers and the new row ----------------
 def type_values(values):
     """Type one row. Tab moves across cells; Enter finishes and returns to the row's first column."""
     for i, value in enumerate(values):
         pyautogui.write(str(value), interval=0.03)
-        pyautogui.press("delete")  # clears any AutoComplete suggestion Excel offers
         if i < len(values) - 1:
             pyautogui.press("tab")
     pyautogui.press("enter")
     pause(0.5)
 
 
-def save_as(path):
-    pyautogui.hotkey(MOD, "shift", "s")  # Save As
-    pause(2, "save dialog opening")
-    pyautogui.write(path, interval=0.02)  # a full path works in both macOS and Windows dialogs
-    pyautogui.press("enter")
-    pause(3, "saving workbook")
+def open_numbers_blank_sheet():
+    launch_app(NUMBERS)
+    if not focus_app(NUMBERS):
+        raise BotStop("Numbers did not come to the front, so the bot stopped before typing anything.")
+    pyautogui.hotkey(MOD, "n")         # Numbers template chooser
+    pause(3, "template chooser opening")
+    pyautogui.press("enter")           # first template is Blank; check it is highlighted
+    pause(3, "blank sheet opening")
 
 
-def write_report_row(path, row):
-    launch_app("excel")
-    if not focus_app("excel"):
-        raise RuntimeError("Excel did not come to the front, so the bot stopped before typing anything.")
-    pyautogui.hotkey(MOD, "n")           # new blank workbook
-    pause(2, "creating a new workbook")
+def write_row(temperature):
+    timestamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     type_values(HEADER)
-    type_values(row)
-    save_as(path)
+    type_values([timestamp, temperature, COMMENT])
 
 
+# ---------------- Step 9: save as xlsx ----------------
+def export_as_excel(path_without_ext):
+    """File > Export To > Excel, picked by menu name so it does not depend on screen position."""
+    script = (
+        'tell application "System Events" to tell process "Numbers" to '
+        'click menu item "Excel…" of menu "Export To" of menu item "Export To" of menu "File" of menu bar 1'
+    )
+    subprocess.run(["osascript", "-e", script], check=False)
+    pause(2, "export sheet opening")
+    pyautogui.press("enter")           # Next…
+    pause(2, "save sheet opening")
+    pyautogui.hotkey(MOD, "a")
+    pyautogui.write(path_without_ext, interval=0.02)
+    pyautogui.press("enter")
+    pause(4, "exporting to Excel")
+
+
+# ---------------- Step 10: screenshot ----------------
 def screenshot_sheet(png_path):
     pause(1, "letting the sheet render")
     pyautogui.screenshot().save(png_path)
 
 
-def next_free_path(path):
-    """Keep the date in the name. A second run on the same day gets _run2, _run3, ..."""
-    base, ext = os.path.splitext(path)
-    candidate, n = path, 2
-    while os.path.exists(candidate):
-        candidate = f"{base}_run{n}{ext}"
-        n += 1
-    return candidate
-
-
 # ---------------- main ----------------
 def main():
-    parser = argparse.ArgumentParser(description="Daily status report bot (PyAutoGUI)")
-    parser.add_argument("--city", default=DEFAULT_CITY, help="city for the weather reading")
-    parser.add_argument("--comment", help="your own comment; if omitted, one is chosen from the temperature")
-    args = parser.parse_args()
-
     os.makedirs(REPORT_DIR, exist_ok=True)
     today = dt.datetime.now().strftime("%Y-%m-%d")
-    xlsx_path = next_free_path(os.path.join(REPORT_DIR, f"daily_report_{today}.xlsx"))
-    png_path = os.path.splitext(xlsx_path)[0] + "_sheet.png"
+    xlsx_path = os.path.join(REPORT_DIR, f"daily_report_{today}.xlsx")
+    outcome_png = os.path.join(REPORT_DIR, "pyautogui_outcome.png")
 
-    log.info("Step 1 of 3: Chrome - fetching the temperature for %s", args.city)
-    launch_app("chrome")
-    if not focus_app("chrome"):
-        raise RuntimeError("Chrome did not come to the front, so the bot stopped before typing anything.")
-    temp, raw = fetch_temperature(args.city)
-    log.info("Copied from the page: %r", raw)
-    comment = args.comment or make_comment(temp)
+    log.info("Step 1-2: open Chrome and a new tab")
+    open_chrome_and_new_tab()
 
-    log.info("Step 2 of 3: Excel - writing the row")
-    row = [dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), f"{temp:g}", comment]
-    write_report_row(xlsx_path, row)
+    log.info("Step 3: search '%s'", SEARCH_QUERY)
+    search_weather()
 
-    log.info("Step 3 of 3: screenshot of the final sheet")
-    screenshot_sheet(png_path)
+    log.info("Step 4-5: open the AccuWeather result")
+    open_landing_page()
+
+    log.info("Step 6: screenshot the landing page")
+    screenshot_landing_page()
+
+    log.info("Fetching the current temperature from the page")
+    temperature, raw = read_current_temperature()
+    log.info("Temperature found: %s C (page text starts: %r)", temperature, raw[:60])
+
+    log.info("Step 7-8: open Numbers and write the row")
+    open_numbers_blank_sheet()
+    write_row(temperature)
+
+    log.info("Step 9: save as %s", os.path.basename(xlsx_path))
+    export_as_excel(os.path.splitext(xlsx_path)[0])
+
+    log.info("Step 10: screenshot the sheet")
+    screenshot_sheet(outcome_png)
 
     log.info("Done. Workbook: %s", xlsx_path)
-    log.info("Done. Screenshot: %s", png_path)
+    log.info("Done. Screenshot: %s", outcome_png)
 
 
 if __name__ == "__main__":
@@ -253,7 +295,7 @@ if __name__ == "__main__":
     except pyautogui.FailSafeException:
         log.error("Stopped: the mouse was moved into a screen corner (fail-safe).")
         sys.exit(1)
-    except RuntimeError as exc:
+    except BotStop as exc:
         log.error("Stopped: %s", exc)
         sys.exit(1)
     except KeyboardInterrupt:
