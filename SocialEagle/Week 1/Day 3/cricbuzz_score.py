@@ -90,8 +90,17 @@ def capture_score(headless: bool) -> int:
             return 0
 
         except PlaywrightTimeout:
-            # No match card or score line appeared in time: say so, do not crash.
-            print(f"No live {TEAM_A} vs {TEAM_B} match found on Cricbuzz right now.")
+            # Timed out: either the match is not on the page, or a selector is wrong.
+            # Count the matching cards so the two cases can be told apart.
+            cards_found = page.locator(f'a[title*="{TEAM_A}"]').count()
+            page.screenshot(path="debug_home.png")
+            print(f"Timed out after {WAIT_MS // 1000}s waiting for the {TEAM_A} vs {TEAM_B} score.")
+            print(f"Cards with '{TEAM_A}' in the title on the page: {cards_found}")
+            if cards_found == 0:
+                print("No such match card is on the home page right now (the match may be over or not listed).")
+            else:
+                print("The card is there but the score did not match the selectors. Check SCORE_SELECTOR.")
+            print("Saved debug_home.png so you can see what the browser loaded.")
             return 1
         finally:
             browser.close()
