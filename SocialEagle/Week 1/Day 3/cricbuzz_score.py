@@ -48,7 +48,7 @@ WAIT_MS = 15_000  # maximum time to wait for an element, not a fixed sleep
 #        document.querySelector('a[title*="Australia vs New Zealand"]').innerText
 #      Result: (paste what the console printed)
 # ---------------------------------------------------------------------------
-MATCH_CARD_SELECTOR = 'a[title*="Australia vs New Zealand"]'   # match tile, found by inspect
+MATCH_CARD_SELECTOR = 'a[href*="151217"]'   # match tile: its link carries the match ID from the inspect
 SCORE_SELECTOR = "span.font-medium.truncate"                   # team score spans inside the tile
 STATUS_SELECTOR = "span.text-cbLive"                           # live status, e.g. "Day 1: 2nd Session"
 
@@ -61,6 +61,7 @@ def capture_score(headless: bool) -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
         page = browser.new_page()
+        step = "1. find the match tile on the home page"
         try:
             # 1. Home page: find the match tile.
             page.goto(HOME_URL, wait_until="domcontentloaded")
@@ -69,6 +70,7 @@ def capture_score(headless: bool) -> int:
 
             # 2. Wait until a team score has digits in it. The match has started
             #    only then (the other team's span is empty until it bats).
+            step = "2. wait for the team score in the tile"
             scores = card.locator(SCORE_SELECTOR)
             scores.filter(has_text=re.compile(r"\d")).first.wait_for(
                 state="visible", timeout=WAIT_MS
@@ -81,6 +83,7 @@ def capture_score(headless: bool) -> int:
             print(status)
 
             # 3. Click the tile and wait for the match page to load.
+            step = "3. click the tile and load the match page"
             card.click()
             page.wait_for_url(MATCH_URL_GLOB, timeout=WAIT_MS)
             page.wait_for_load_state("domcontentloaded")
@@ -92,16 +95,18 @@ def capture_score(headless: bool) -> int:
             return 0
 
         except PlaywrightTimeout:
-            # Timed out: either the match is not on the page, or a selector/URL is wrong.
-            cards_found = page.locator(f'a[title*="{TEAM_A}"]').count()
+            # Say which step failed, and save what the browser saw so the cause is visible.
+            print(f"Timed out at step {step} (waited {WAIT_MS // 1000}s).")
             page.screenshot(path="debug_home.png")
-            print(f"Timed out after {WAIT_MS // 1000}s waiting for the {TEAM_A} vs {TEAM_B} match.")
-            print(f"Cards with '{TEAM_A}' in the title on the page: {cards_found}")
-            if cards_found == 0:
-                print("No such match card is on the home page right now (the match may be over or not listed).")
+            tile_html = page.locator(MATCH_CARD_SELECTOR).count()
+            print(f"Tiles matching {MATCH_CARD_SELECTOR}: {tile_html}")
+            if tile_html:
+                html = page.locator(MATCH_CARD_SELECTOR).first.evaluate("el => el.outerHTML")
+                with open("debug_tile.html", "w", encoding="utf-8") as f:
+                    f.write(html)
+                print("Saved debug_tile.html (the tile's HTML) and debug_home.png.")
             else:
-                print("The tile is there, but the score or the match page did not load as expected.")
-            print("Saved debug_home.png so you can see what the browser loaded.")
+                print("No tile with that match ID is on the page. Saved debug_home.png.")
             return 1
         finally:
             browser.close()
