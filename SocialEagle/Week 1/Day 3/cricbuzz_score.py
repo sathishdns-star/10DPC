@@ -81,8 +81,19 @@ def capture_score(headless: bool) -> int:
             scores.filter(has_text=re.compile(r"\d")).first.wait_for(
                 state="visible", timeout=WAIT_MS
             )
-            team_scores = [s.inner_text().strip() for s in scores.all()]
-            team_scores = [t for t in team_scores if t]
+            team_scores = []
+            for s in scores.all():
+                score_text = s.inner_text().strip()
+                if not score_text:
+                    continue  # the other team has not batted yet
+                # The team code (AUS / NZ) is in the sibling block on the same row.
+                team_code = (
+                    s.locator("xpath=preceding-sibling::div")
+                    .locator("span:visible")
+                    .first.inner_text()
+                    .strip()
+                )
+                team_scores.append(f"{team_code} {score_text}")
             status = card.locator(STATUS_SELECTOR).first.inner_text().strip()
 
             print(" | ".join(team_scores))
