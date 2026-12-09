@@ -48,7 +48,7 @@ WAIT_MS = 15_000  # maximum time to wait for an element, not a fixed sleep
 #        document.querySelector('a[title*="Australia vs New Zealand"]').innerText
 #      Result: (paste what the console printed)
 # ---------------------------------------------------------------------------
-MATCH_CARD_SELECTOR = 'a[href*="151217"]'   # match tile: its link carries the match ID from the inspect
+MATCH_CARD_SELECTOR = 'a[href*="151217"]'   # the match ID is in every link to this match (tile, nav bar, etc.)
 SCORE_SELECTOR = "span.font-medium.truncate"                   # team score spans inside the tile
 STATUS_SELECTOR = "span.text-cbLive"                           # live status, e.g. "Day 1: 2nd Session"
 
@@ -65,7 +65,13 @@ def capture_score(headless: bool) -> int:
         try:
             # 1. Home page: find the match tile.
             page.goto(HOME_URL, wait_until="domcontentloaded")
-            card = page.locator(MATCH_CARD_SELECTOR).first
+            # Several links point to this match (nav bar, carousel tile, ...). Keep only
+            # the one that contains the team score spans: that is the carousel tile.
+            card = (
+                page.locator(MATCH_CARD_SELECTOR)
+                .filter(has=page.locator(SCORE_SELECTOR))
+                .first
+            )
             card.wait_for(state="visible", timeout=WAIT_MS)
 
             # 2. Wait until a team score has digits in it. The match has started
