@@ -16,7 +16,7 @@ Run:
 Keep hands off the mouse and keyboard while it runs.
 Moving the mouse into a screen corner stops the bot (PyAutoGUI fail-safe).
 """
-
+import pyperclip; 
 import argparse
 import datetime as dt
 import logging
