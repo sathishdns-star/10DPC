@@ -23,6 +23,12 @@ from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeo
 HOME_URL = "https://www.cricbuzz.com/"
 MATCH_URL_GLOB = "**/live-cricket-scores/151217/**"  # the match page the tile opens
 WAIT_MS = 15_000  # maximum time to wait for an element, not a fixed sleep
+# Headless Chrome identifies itself as "HeadlessChrome", and some sites serve it a
+# different page. A normal desktop user agent makes headless and headed runs match.
+DESKTOP_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 # ---------------------------------------------------------------------------
 # SELECTORS - found by inspecting the page myself (see the evidence notes).
@@ -63,8 +69,18 @@ def selectors_are_set() -> bool:
 
 def capture_score(headless: bool) -> int:
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=headless)
-        page = browser.new_page()
+        # channel="chromium" runs the full Chromium build in headless mode, the same
+        # engine as a headed run. The default headless build can render sites differently.
+        browser = p.chromium.launch(
+            headless=headless,
+            channel="chromium",
+            args=["--disable-blink-features=AutomationControlled"],
+        )
+        context = browser.new_context(
+            user_agent=DESKTOP_USER_AGENT,
+            viewport={"width": 1280, "height": 900},
+        )
+        page = context.new_page()
         step = "1. find the match tile on the home page"
         try:
             # 1. Home page: find the match tile that has the team scores.
@@ -85,8 +101,10 @@ def capture_score(headless: bool) -> int:
             # 3. Click the tile and wait for the match page to load.
             step = "3. click the tile and load the match page"
             tile.click()
-            page.wait_for_url(MATCH_URL_GLOB, timeout=WAIT_MS)
-            page.wait_for_load_state("domcontentloaded")
+            # wait_until="commit" returns as soon as the match URL is reached. The default
+            # waits for the full page load, which the ad-heavy match page may not finish in
+            # time. The header wait in step 4 confirms the content has arrived.
+            page.wait_for_url(MATCH_URL_GLOB, wait_until="commit", timeout=WAIT_MS)
             print(f"Opened match page: {page.url}")
 
             # 4. Read the header: team, score and overs, e.g. "AUS 205/3 (54)".

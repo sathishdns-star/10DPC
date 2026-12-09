@@ -69,7 +69,13 @@ def selectors_are_set() -> bool:
 
 def capture_score(headless: bool) -> int:
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=headless)
+        # channel="chromium" runs the full Chromium build in headless mode, the same
+        # engine as a headed run. The default headless build can render sites differently.
+        browser = p.chromium.launch(
+            headless=headless,
+            channel="chromium",
+            args=["--disable-blink-features=AutomationControlled"],
+        )
         context = browser.new_context(
             user_agent=DESKTOP_USER_AGENT,
             viewport={"width": 1280, "height": 900},
@@ -95,8 +101,10 @@ def capture_score(headless: bool) -> int:
             # 3. Click the tile and wait for the match page to load.
             step = "3. click the tile and load the match page"
             tile.click()
-            page.wait_for_url(MATCH_URL_GLOB, timeout=WAIT_MS)
-            page.wait_for_load_state("domcontentloaded")
+            # wait_until="commit" returns as soon as the match URL is reached. The default
+            # waits for the full page load, which the ad-heavy match page may not finish in
+            # time. The header wait in step 4 confirms the content has arrived.
+            page.wait_for_url(MATCH_URL_GLOB, wait_until="commit", timeout=WAIT_MS)
             print(f"Opened match page: {page.url}")
 
             # 4. Read the header: team, score and overs, e.g. "AUS 205/3 (54)".
