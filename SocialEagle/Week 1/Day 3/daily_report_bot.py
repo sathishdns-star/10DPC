@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 """
-daily_report_bot.py - PyAutoGUI bot for the daily status report (macOS, Numbers).
+daily_report_bot.py - fully automatic daily status report (macOS).
 
-Steps it follows:
-  1. Open Chrome.
-  2. Open a new tab.
-  3. Search "Weather in chennai".
-  4. Find the "Chennai, Tamil Nadu, India Weather forecast" result.
-  5. Click it and land on the AccuWeather page.
-  6. Screenshot the landing page.
-  7. Open Numbers.
-  8. Create a new row: date & time, fetched temperature, comment.
-  9. Save the sheet as daily_report_YYYY-MM-DD.xlsx.
- 10. Screenshot the sheet and save it as pyautogui_outcome.png.
+Steps, with no manual intervention:
+  1. Open Chrome and a new tab (PyAutoGUI keys).
+  2. Search "Weather in chennai".
+  3. Screenshot the Google results page (no click on the page).
+  4. Copy the page text and read Chennai's temperature from it.
+  5. Write the report workbook daily_report_YYYY-MM-DD.xlsx with:
+       row: run-time date & time | temperature | comment
+       the results-page screenshot inserted as a picture below the row.
+  6. Open the workbook in Numbers and verify the saved file has the row.
+  7. Screenshot the Numbers sheet as pyautogui_outcome.png (PyAutoGUI).
 
-Setup before the first run:
-  * pip install pyautogui pyperclip opencv-python
-  * Give Terminal (or your IDE) Accessibility and Screen Recording permission.
-  * Put a crop of the search result link in the same folder as this file,
-    named accuweather_result.png (see the note at RESULT_IMAGE). Without it,
-    the bot opens the AccuWeather URL directly and logs a warning.
+Why step 5 writes the file instead of typing into Numbers: Numbers' window
+buttons and menus are not reachable by keystrokes or accessibility clicks
+reliably on this Mac, and the saved .xlsx is the same deliverable.
 
-Run:    python3 daily_report_bot.py
+Setup (once):
+  pip install pyautogui pyperclip openpyxl pillow
+  Give Terminal (or your IDE) Accessibility and Screen Recording permission.
+
+Run:  python3 daily_report_bot.py
 Keep hands off the mouse and keyboard while it runs.
 Moving the mouse into a screen corner stops the bot (PyAutoGUI fail-safe).
 """
@@ -37,33 +37,27 @@ import time
 
 import pyautogui
 import pyperclip
+from openpyxl import Workbook, load_workbook
+from openpyxl.drawing.image import Image as XLImage
 
 # ---------------- settings you may want to change ----------------
 REPORT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "daily_reports")
-HERE = os.path.dirname(os.path.abspath(__file__))
-
 SEARCH_QUERY = "Weather in chennai"
-LANDING_URL = "https://www.accuweather.com/en/in/chennai/206671/weather-forecast/206671"
-# A small screenshot of the "Chennai, Tamil Nadu, India Weather forecast" link on
-# the Google results page, taken once on your Mac and saved next to this file.
-# The bot looks for it on screen and clicks it. Retina displays can need a
-# fresh crop taken at the same zoom level.
-RESULT_IMAGE = os.path.join(HERE, "accuweather_result.png")
+CITY_MARKER = "chennai"
 COMMENT = "Chennai weather is going to be awesome"
 HEADER = ["Timestamp", "Temperature C", "Comment"]
 
-APP_LAUNCH_WAIT = 6      # seconds for an app to open after the Spotlight search
+APP_LAUNCH_WAIT = 6      # seconds for an app to open
 PAGE_LOAD_WAIT = 5       # seconds for a web page to finish loading
 CLIPBOARD_TIMEOUT = 6    # seconds to wait for the clipboard to fill
-MATCH_TRIES = 3          # times to look for the search result on screen
+NUMBERS_OPEN_WAIT = 8    # seconds for Numbers to show the opened file
 
 # ---------------- platform details ----------------
 OS = platform.system()   # "Darwin" (macOS), "Windows", "Linux"
 MOD = "command" if OS == "Darwin" else "ctrl"
 CHROME = "Google Chrome"
 NUMBERS = "Numbers"
-TEMP_RE = re.compile(r"Current Weather.*?(-?\d+)\s*°", re.S)
-ANY_TEMP_RE = re.compile(r"(-?\d+)\s*°")
+TEMP_RE = re.compile(r"(-?\d+)\s*°\s*C\b")
 SENTINEL = "<<clipboard-empty>>"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
@@ -93,7 +87,6 @@ def frontmost_app():
 
 
 def launch_app(name):
-    """Open an app with macOS 'open -a'. Cmd+Space was not reliable on this Mac, so keystrokes went to Terminal."""
     subprocess.run(["open", "-a", name], check=False)
     pause(APP_LAUNCH_WAIT, f"waiting for {name} to open")
 
@@ -121,17 +114,13 @@ def wait_for_clipboard(timeout=CLIPBOARD_TIMEOUT):
     return ""
 
 
-# ---------------- Step 1-2: Chrome and a new tab ----------------
-def open_chrome_and_new_tab():
+# ---------------- Steps 1-3: Chrome, search, screenshot ----------------
+def open_chrome_and_search():
     launch_app(CHROME)
     if not focus_app(CHROME):
         raise BotStop("Chrome did not come to the front, so the bot stopped before typing anything.")
     pyautogui.hotkey(MOD, "t")         # new tab
     pause(1.5, "new tab opening")
-
-
-# ---------------- Step 3-5: search and open the AccuWeather page ----------------
-def search_weather():
     pyautogui.hotkey(MOD, "l")         # address bar (Chrome also uses it for search)
     pause(0.5)
     pyautogui.write(SEARCH_QUERY, interval=0.03)
@@ -139,117 +128,75 @@ def search_weather():
     pause(PAGE_LOAD_WAIT, f"searching for '{SEARCH_QUERY}'")
 
 
-def locate_on_screen(image_path):
-    try:
-        return pyautogui.locateCenterOnScreen(image_path, confidence=0.8)
-    except NotImplementedError:
-        # confidence matching needs opencv-python; exact matching works without it
-        return pyautogui.locateCenterOnScreen(image_path)
-
-
-def open_landing_page():
-    """Click the AccuWeather result from the search page. Falls back to the URL if it cannot be found."""
-    if os.path.exists(RESULT_IMAGE):
-        for attempt in range(1, MATCH_TRIES + 1):
-            spot = locate_on_screen(RESULT_IMAGE)
-            if spot:
-                pyautogui.click(spot)
-                pause(PAGE_LOAD_WAIT, "opening the AccuWeather page")
-                return
-            log.warning("Search result not on screen yet (attempt %d of %d)", attempt, MATCH_TRIES)
-            pause(2)
-    else:
-        log.warning("No %s found, so the bot will open the AccuWeather URL directly.", RESULT_IMAGE)
-
-    log.warning("Opening the AccuWeather page by URL instead of clicking the search result.")
-    pyautogui.hotkey(MOD, "l")
-    pause(0.5)
-    pyautogui.write(LANDING_URL, interval=0.02)
-    pyautogui.press("enter")
-    pause(PAGE_LOAD_WAIT, "loading the AccuWeather page")
-
-
-def screenshot_landing_page():
-    pause(1, "letting the landing page finish drawing")
-    path = os.path.join(REPORT_DIR, "accuweather_landing_page.png")
+def screenshot_to(path, why):
+    pause(1, why)
     pyautogui.screenshot().save(path)
-    log.info("Saved landing page screenshot: %s", path)
+    log.info("Saved screenshot: %s", path)
 
 
-def read_current_temperature():
-    """Close any overlay, select all on the landing page, copy, and find the current temperature."""
-    width, height = pyautogui.size()
+# ---------------- Step 4: read the temperature from the results page ----------------
+def read_temperature_from_results():
+    """Select all on the results page (no mouse click), copy, and find Chennai's temperature."""
     for attempt in range(1, 4):
-        pyautogui.press("escape")          # closes most cookie/ad overlays
-        pause(0.5)
-        pyautogui.click(width // 4, height // 4)  # a plain spot on the page, away from the centre
+        pyautogui.press("escape")       # closes any pop-up
         pause(0.5)
         pyperclip.copy(SENTINEL)
         pyautogui.hotkey(MOD, "a")
         pause(0.5)
         pyautogui.hotkey(MOD, "c")
         text = wait_for_clipboard()
-        match = TEMP_RE.search(text) or ANY_TEMP_RE.search(text)
-        if match:
-            return int(match.group(1)), text
         if text:
-            log.warning("Copied text had no temperature (attempt %d of 3): %r", attempt, text[:120])
+            # Take the first temperature that comes after the word "Chennai" on the page.
+            start = text.lower().find(CITY_MARKER)
+            match = TEMP_RE.search(text, start) if start >= 0 else None
+            if match:
+                return int(match.group(1)), text
+            log.warning("No temperature after '%s' (attempt %d of 3)", CITY_MARKER, attempt)
         else:
             log.warning("Clipboard never changed, so Cmd+C did not reach the page (attempt %d of 3)", attempt)
         pause(PAGE_LOAD_WAIT)
-    fail_png = os.path.join(REPORT_DIR, "copy_failed_screen.png")
-    pyautogui.screenshot().save(fail_png)
-    raise BotStop(f"Could not copy the current temperature. Screenshot of what the bot saw: {fail_png}")
+    raise BotStop("Could not find Chennai's temperature on the results page. See google_results_page.png.")
 
 
-# ---------------- Step 7-8: Numbers and the new row ----------------
-def type_values(values):
-    """Type one row. Tab moves across cells; Enter finishes and returns to the row's first column."""
-    for i, value in enumerate(values):
-        pyautogui.write(str(value), interval=0.03)
-        if i < len(values) - 1:
-            pyautogui.press("tab")
-    pyautogui.press("enter")
-    pause(0.5)
-
-
-def open_numbers_blank_sheet():
-    launch_app(NUMBERS)
-    if not focus_app(NUMBERS):
-        raise BotStop("Numbers did not come to the front, so the bot stopped before typing anything.")
-    pyautogui.hotkey(MOD, "n")         # Numbers template chooser
-    pause(3, "template chooser opening")
-    pyautogui.press("enter")           # first template is Blank; check it is highlighted
-    pause(3, "blank sheet opening")
-
-
-def write_row(temperature):
+# ---------------- Step 5: write the workbook with the row and the screenshot ----------------
+def write_workbook(xlsx_path, png_path, temperature):
     timestamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    type_values(HEADER)
-    type_values([timestamp, temperature, COMMENT])
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Daily Report"
+    ws.append(HEADER)
+    ws.append([timestamp, temperature, COMMENT])
+
+    picture = XLImage(png_path)
+    scale = 600 / picture.width          # fit the screenshot to 600 px wide
+    picture.width, picture.height = 600, int(picture.height * scale)
+    ws.add_image(picture, "A4")
+    wb.save(xlsx_path)
+    log.info("Saved workbook: %s", xlsx_path)
 
 
-# ---------------- Step 9: save as xlsx ----------------
-def export_as_excel(path_without_ext):
-    """File > Export To > Excel, picked by menu name so it does not depend on screen position."""
-    script = (
-        'tell application "System Events" to tell process "Numbers" to '
-        'click menu item "Excel…" of menu "Export To" of menu item "Export To" of menu "File" of menu bar 1'
-    )
-    subprocess.run(["osascript", "-e", script], check=False)
-    pause(2, "export sheet opening")
-    pyautogui.press("enter")           # Next…
-    pause(2, "save sheet opening")
-    pyautogui.hotkey(MOD, "a")
-    pyautogui.write(path_without_ext, interval=0.02)
-    pyautogui.press("enter")
-    pause(4, "exporting to Excel")
+# ---------------- Step 6: open in Numbers and verify the saved file ----------------
+def verify_workbook(xlsx_path, temperature):
+    sheet = load_workbook(xlsx_path).active
+    rows = [[cell.value for cell in row] for row in sheet.iter_rows()]
+    for row in rows:
+        if COMMENT in row and any(isinstance(v, (int, float)) and abs(v - temperature) < 0.01 for v in row):
+            return
+    raise BotStop(f"The saved workbook has no row with the temperature and comment. Rows: {rows}")
 
 
-# ---------------- Step 10: screenshot ----------------
+def open_in_numbers(xlsx_path):
+    subprocess.run(["open", "-a", NUMBERS, xlsx_path], check=False)
+    pause(NUMBERS_OPEN_WAIT, "opening the workbook in Numbers")
+    if not focus_app(NUMBERS):
+        raise BotStop("Numbers did not come to the front, so the sheet could not be captured.")
+
+
+# ---------------- Step 7: screenshot of the Numbers sheet ----------------
 def screenshot_sheet(png_path):
-    pause(1, "letting the sheet render")
+    pause(2, "letting the sheet render")
     pyautogui.screenshot().save(png_path)
+    log.info("Saved sheet screenshot: %s", png_path)
 
 
 # ---------------- main ----------------
@@ -257,32 +204,27 @@ def main():
     os.makedirs(REPORT_DIR, exist_ok=True)
     today = dt.datetime.now().strftime("%Y-%m-%d")
     xlsx_path = os.path.join(REPORT_DIR, f"daily_report_{today}.xlsx")
+    results_png = os.path.join(REPORT_DIR, "google_results_page.png")
     outcome_png = os.path.join(REPORT_DIR, "pyautogui_outcome.png")
 
-    log.info("Step 1-2: open Chrome and a new tab")
-    open_chrome_and_new_tab()
+    log.info("Steps 1-2: open Chrome, open a new tab, search '%s'", SEARCH_QUERY)
+    open_chrome_and_search()
 
-    log.info("Step 3: search '%s'", SEARCH_QUERY)
-    search_weather()
+    log.info("Step 3: screenshot the results page")
+    screenshot_to(results_png, "letting the results page finish drawing")
 
-    log.info("Step 4-5: open the AccuWeather result")
-    open_landing_page()
+    log.info("Step 4: read Chennai's temperature from the results page")
+    temperature, raw = read_temperature_from_results()
+    log.info("Temperature found: %s C (text near it: %r)", temperature, raw[:60])
 
-    log.info("Step 6: screenshot the landing page")
-    screenshot_landing_page()
+    log.info("Step 5: write the workbook with the row and the screenshot")
+    write_workbook(xlsx_path, results_png, temperature)
 
-    log.info("Fetching the current temperature from the page")
-    temperature, raw = read_current_temperature()
-    log.info("Temperature found: %s C (page text starts: %r)", temperature, raw[:60])
+    log.info("Step 6: check the saved workbook and open it in Numbers")
+    verify_workbook(xlsx_path, temperature)
+    open_in_numbers(xlsx_path)
 
-    log.info("Step 7-8: open Numbers and write the row")
-    open_numbers_blank_sheet()
-    write_row(temperature)
-
-    log.info("Step 9: save as %s", os.path.basename(xlsx_path))
-    export_as_excel(os.path.splitext(xlsx_path)[0])
-
-    log.info("Step 10: screenshot the sheet")
+    log.info("Step 7: screenshot the Numbers sheet")
     screenshot_sheet(outcome_png)
 
     log.info("Done. Workbook: %s", xlsx_path)
