@@ -1,3 +1,4 @@
+
 # grade_app.py
 # Streamlit version of the Day 2 Student Grade Manager.
 # Run with:  streamlit run grade_app.py   (not: python grade_app.py)
@@ -129,9 +130,7 @@ NAME_SYMBOLS = " .'-"       # letters from any language are allowed, plus these 
 # Streamlit runs this whole file again on every click. A plain students = [] would reset
 # the list each time. st.session_state keeps the data for this browser session.
 if "students" not in st.session_state:
-    st.session_state.students = []       # each student is {"id", "name", "mark"}
-if "next_id" not in st.session_state:
-    st.session_state.next_id = 1         # the next permanent ID to hand out
+    st.session_state.students = []
 if "feedback" not in st.session_state:
     st.session_state.feedback = None     # message from the add form
 if "new_name" not in st.session_state:
@@ -141,13 +140,11 @@ if "new_mark" not in st.session_state:
 if "edit_feedback" not in st.session_state:
     st.session_state.edit_feedback = None  # message from the edit/delete section
 if "edit_choice" not in st.session_state:
-    st.session_state.edit_choice = None    # the ID of the student picked for editing
+    st.session_state.edit_choice = None    # index of the student picked for editing
 if "edit_name" not in st.session_state:
     st.session_state.edit_name = ""
 if "edit_mark" not in st.session_state:
     st.session_state.edit_mark = None
-if "picker_version" not in st.session_state:
-    st.session_state.picker_version = 0  # changing this rebuilds the dropdown, so new names show
 
 
 def clean_name(raw):
@@ -160,30 +157,6 @@ def find_student(name):
     key = clean_name(name).casefold()
     for student in st.session_state.students:
         if student["name"].casefold() == key:
-            return student
-    return None
-
-
-def csv_cell(text):
-    """Wrap a value in quotes if it contains a comma or a quote, so the CSV columns stay correct."""
-    if any(ch in text for ch in ',"'):
-        return '"' + text.replace('"', '""') + '"'
-    return text
-
-
-def option_label(student):
-    """The text shown in the dropdown. It includes the name, so a rename changes the text."""
-    return f"{student['name']}  (#{student['id']})"
-
-
-def picked_student():
-    """Return the student chosen in the dropdown, or None if nothing valid is chosen.
-    Matching is done on the ID as text, so it works however the dropdown returns the value."""
-    choice = st.session_state.edit_choice
-    if choice is None:
-        return None
-    for student in st.session_state.students:
-        if str(student["id"]) == str(choice):
             return student
     return None
 
@@ -238,14 +211,13 @@ def show_feedback(key):
 def handle_add():
     """Runs when Add is pressed, before the page redraws.
     On an error, the typed name and mark stay in the boxes so the user can fix them.
-    On success, the student is saved with a new ID and the boxes are cleared."""
+    On success, the student is saved and the boxes are cleared."""
     name, mark, error = validate_student(st.session_state.new_name, st.session_state.new_mark)
     if error:
         st.session_state.feedback = ("error", error)
         return
 
-    st.session_state.students.append({"id": st.session_state.next_id, "name": name, "mark": mark})
-    st.session_state.next_id += 1
+    st.session_state.students.append({"name": name, "mark": mark})
     st.session_state.feedback = ("success", f"Added {name}: {mark:g} ({get_grade(mark)})")
     st.session_state.new_name = ""
     st.session_state.new_mark = None
@@ -254,28 +226,22 @@ def handle_add():
 # ---- Edit/delete callbacks ----
 def load_selected_student():
     """Runs when a student is picked: copies their name and mark into the edit boxes."""
-    student = picked_student()
-    if student is None:
+    index = st.session_state.edit_choice
+    if index is None:
         st.session_state.edit_name = ""
         st.session_state.edit_mark = None
     else:
+        student = st.session_state.students[index]
         st.session_state.edit_name = student["name"]
         st.session_state.edit_mark = student["mark"]
 
 
-def on_pick():
-    """Runs when a different student is chosen in the dropdown."""
-    label = st.session_state.get(f"edit_pick_{st.session_state.picker_version}")
-    chosen = next((s for s in st.session_state.students if option_label(s) == label), None)
-    st.session_state.edit_choice = chosen["id"] if chosen else None
-    load_selected_student()
-
-
 def handle_save_edit():
     """Runs when Save changes is pressed. Validates like an add, but ignores the student's own name."""
-    student = picked_student()
-    if student is None:
+    index = st.session_state.edit_choice
+    if index is None:
         return
+    student = st.session_state.students[index]
     name, mark, error = validate_student(st.session_state.edit_name, st.session_state.edit_mark, ignore=student)
     if error:
         st.session_state.edit_feedback = ("error", error)
@@ -284,19 +250,17 @@ def handle_save_edit():
     student["name"] = name
     student["mark"] = mark
     st.session_state.edit_feedback = ("success", f"Saved {name}: {mark:g} ({get_grade(mark)})")
-    st.session_state.picker_version += 1   # rebuild the dropdown so the new name shows
 
 
 def handle_delete():
     """Runs when Delete is pressed. Removes the picked student and clears the edit section."""
-    student = picked_student()
-    if student is None:
+    index = st.session_state.edit_choice
+    if index is None:
         return
-    st.session_state.students = [s for s in st.session_state.students if s["id"] != student["id"]]
+    removed = st.session_state.students.pop(index)
     st.session_state.edit_choice = None
-    st.session_state.picker_version += 1   # rebuild the dropdown with nothing selected
     load_selected_student()  # empties the edit boxes
-    st.session_state.edit_feedback = ("success", f"Deleted {student['name']}.")
+    st.session_state.edit_feedback = ("success", f"Deleted {removed['name']}.")
 
 
 # ---- Heading ----
@@ -306,7 +270,7 @@ st.caption("Add students, see their grades, and check the class figures at a gla
 # ---- Add-student form ----
 # No clear_on_submit: the form keeps the typed values, and handle_add() clears them on success.
 with st.form("add_student"):
-    st.text_input("Student Name", key="new_name", placeholder="e.g. Priya")
+    st.text_input("Name", key="new_name", placeholder="e.g. Priya")
     st.number_input(
         "Mark",
         key="new_mark",
@@ -325,22 +289,10 @@ if students:
 
     # Marks are shown as text so 92.0 prints as 92.
     rows = [
-        {"Student Name": s["name"], "Mark": f"{s['mark']:g}", "Grade": get_grade(s["mark"])}
+        {"Name": s["name"], "Mark": f"{s['mark']:g}", "Grade": get_grade(s["mark"])}
         for s in students
     ]
     st.dataframe(pd.DataFrame(rows), hide_index=True)
-
-    # ---- Export: a CSV file that opens in Excel, Google Sheets or Numbers ----
-    export_lines = ["Student Name,Mark,Grade"]
-    for s in students:
-        export_lines.append(f"{csv_cell(s['name'])},{s['mark']:g},{get_grade(s['mark'])}")
-    csv_bytes = "\n".join(export_lines).encode("utf-8-sig")  # utf-8-sig keeps accents and Tamil letters readable in Excel
-    st.download_button(
-        "Download as CSV",
-        data=csv_bytes,
-        file_name="student_grades.csv",
-        mime="text/csv",
-    )
 
     marks = [s["mark"] for s in students]
     average = sum(marks) / len(marks)
@@ -352,23 +304,19 @@ if students:
 
     # ---- Edit or delete a student ----
     st.subheader("Edit or delete a student")
-    current = picked_student()
-    if current is None:
-        st.session_state.edit_choice = None   # clear a stale choice
     with st.container(border=True):
-        labels = [option_label(s) for s in students]
-        position = students.index(current) if current is not None else None
         st.selectbox(
             "Choose a student",
-            options=labels,
-            index=position,
+            options=list(range(len(students))),
+            index=None,
+            format_func=lambda i: students[i]["name"],
             placeholder="Select a student",
-            key=f"edit_pick_{st.session_state.picker_version}",
-            on_change=on_pick,
+            key="edit_choice",
+            on_change=load_selected_student,
         )
 
-        if picked_student() is not None:
-            st.text_input("Student Name", key="edit_name")
+        if st.session_state.edit_choice is not None:
+            st.text_input("Name", key="edit_name")
             st.number_input("Mark", key="edit_mark", step=1.0, placeholder=f"{MIN_MARK} to {MAX_MARK}")
             col_save, col_delete = st.columns(2)
             col_save.button("Save changes", on_click=handle_save_edit, use_container_width=True)
