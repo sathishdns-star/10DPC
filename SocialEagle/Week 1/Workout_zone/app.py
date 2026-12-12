@@ -187,7 +187,7 @@ st.markdown(STYLE, unsafe_allow_html=True)
 # ---------- Page ----------
 st.markdown('<h1 class="hero">Arithmetic Prism</h1>', unsafe_allow_html=True)
 st.markdown(
-    '<p class="lede">Pick a question. The answer appears on the right.</p>',
+    '<p class="lede">Pick an equation. The answer appears on the right.</p>',
     unsafe_allow_html=True,
 )
 
@@ -204,14 +204,14 @@ with st.container(border=True):
     topic = st.pills("Topic", list(PRESETS.keys()), default="Basics") or "Basics"
     options = PRESETS[topic]
     chosen = st.multiselect(
-        "Questions",
+        "Equations",
         options,
         default=options[:3],
         key=f"picked_{topic}",
     )
-    with st.expander("Write your own question"):
+    with st.expander("Write your own equation"):
         custom_text = st.text_area(
-            "One question per line",
+            "One equation per line",
             placeholder="e.g. X > Y and Z != 0",
             height=100,
             max_chars=4000,
@@ -221,7 +221,7 @@ with st.container(border=True):
 custom = [line.strip() for line in custom_text.splitlines() if line.strip()]
 expressions = chosen + custom
 if len(expressions) > MAX_EXPRESSIONS:
-    st.warning(f"Only the first {MAX_EXPRESSIONS} questions are shown.")
+    st.warning(f"Only the first {MAX_EXPRESSIONS} equations are shown.")
     expressions = expressions[:MAX_EXPRESSIONS]
 
 values = {"X": x, "Y": y, "Z": z}
@@ -245,12 +245,12 @@ for expr in expressions:
 with st.container(border=True):
     if not rows_html:
         st.markdown(
-            '<div class="empty">Pick a question above to see its answer.</div>',
+            '<div class="empty">Pick an equation above to see its answer.</div>',
             unsafe_allow_html=True,
         )
     else:
         table = (
-            '<div class="table-head"><div>Question</div><div style="text-align:right">Answer</div></div>'
+            '<div class="table-head"><div>Equation</div><div style="text-align:right">Answer</div></div>'
             + "".join(rows_html)
         )
         st.markdown(table, unsafe_allow_html=True)

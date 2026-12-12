@@ -66,24 +66,24 @@ def test_if_else_protects_against_zero():
         "X + 'a'",
     ],
 )
-def test_unsafe_or_invalid_questions_are_refused(expr):
+def test_unsafe_or_invalid_equations_are_refused(expr):
     ok, _ = evaluate_text(expr, V)
     assert not ok
 
 
-def test_long_question_is_refused():
+def test_long_equation_is_refused():
     ok, _ = evaluate_text("1 + " * 100 + "1", V)
     assert not ok
 
 
-def test_incomplete_question_is_refused():
+def test_incomplete_equation_is_refused():
     ok, text = evaluate_text("(X + Y", V)
     assert not ok
     assert "not complete" in text
 
 
-def test_every_preset_question_works():
-    for topic, questions in PRESETS.items():
-        for expr in questions:
+def test_every_preset_equation_works():
+    for topic, equations in PRESETS.items():
+        for expr in equations:
             ok, text = evaluate_text(expr, V)
             assert ok, f"{topic}: {expr} -> {text}"

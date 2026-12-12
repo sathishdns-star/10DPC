@@ -1,12 +1,12 @@
 # Arithmetic Prism
 
-Arithmetic Prism is a learning tool for Python operators. Pick a question or type your own with X, Y and Z, and see each question beside its answer. It follows Python's own order of operations, so what you learn carries over to your code.
+Arithmetic Prism is a learning tool for Python operators. Pick an equation or type your own with X, Y and Z, and see each equation beside its answer. It follows Python's own order of operations, so what you learn carries over to your code.
 
 ## Features
 
-- Pick questions by topic: Basics, Combined, Logic, If / else.
-- Write your own questions, one per line.
-- Two-column results: question on the left, answer on the right.
+- Pick equations by topic: Basics, Combined, Logic, If / else.
+- Write your own equations, one per line.
+- Two-column results: equation on the left, answer on the right.
 - Numbers show two decimal places. True and False stay as they are.
 - Plain-language messages for mistakes, such as "Cannot divide by zero".
 - Safe by design: it only accepts numbers, X, Y, Z, operators, comparisons, `and` / `or` / `not`, `if`/`else`, text in quotes and brackets. It never runs other code.
@@ -40,17 +40,17 @@ python -m pytest -q tests
 | File | What it does |
 |---|---|
 | `app.py` | The screen: inputs, topic chips, results table and styling |
-| `engine.py` | The maths engine: safe evaluation, limits, formatting and preset questions. No Streamlit code, so it is easy to test |
+| `engine.py` | The maths engine: safe evaluation, limits, formatting and preset equations. No Streamlit code, so it is easy to test |
 | `tests/test_engine.py` | Tests for correct answers, errors and unsafe input |
 | `requirements.txt` | Packages needed to run and test |
 
 ## Limits
 
-- Up to 20 questions show at once.
-- Each question can be up to 200 characters.
+- Up to 20 equations show at once.
+- Each equation can be up to 200 characters.
 - X, Y and Z can be between -1,000,000,000 and 1,000,000,000.
-- Powers above 1000 are refused, so a question cannot freeze the page.
+- Powers above 1000 are refused, so an equation cannot freeze the page.
 
 ## Feedback
 
-Tell us where a question confused you, or what you would like added.
+Tell us where an equation confused you, or what you would like added.

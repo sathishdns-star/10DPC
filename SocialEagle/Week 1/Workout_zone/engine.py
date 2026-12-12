@@ -11,8 +11,8 @@ import operator
 
 # ----- Limits (keep the app fast and safe) -----
 MAX_EXPONENT = 1000             # stops huge powers such as 9 ** 9 ** 9
-MAX_EXPRESSION_LENGTH = 200     # characters in one question
-MAX_EXPRESSIONS = 20            # questions shown at once
+MAX_EXPRESSION_LENGTH = 200     # characters in one equation
+MAX_EXPRESSIONS = 20            # equations shown at once
 MAX_INPUT_NUMBER = 1_000_000_000  # largest value allowed in X, Y or Z
 
 BINARY_OPS = {
@@ -34,7 +34,7 @@ COMPARE_OPS = {
     ast.GtE: operator.ge,
 }
 
-# Preset questions, grouped by topic
+# Preset equations, grouped by topic
 PRESETS = {
     "Basics": ["X + Y", "X - Y", "X * Y", "X / Y", "X // Y", "X % Y", "X ** 2"],
     "Combined": ["(X + Y) * Z", "X + Y * Z", "(X + Y) // Z", "(X + Y) % Z"],
@@ -47,7 +47,7 @@ PRESETS = {
 
 
 def evaluate(node, values):
-    """Work out the answer for one parsed question.
+    """Work out the answer for one parsed equation.
 
     Raises ValueError for anything that is not allowed.
     Raises ZeroDivisionError when dividing by zero.
@@ -124,22 +124,22 @@ def format_result(value):
 
 
 def evaluate_text(expression, values):
-    """Evaluate one question written as text.
+    """Evaluate one equation written as text.
 
     Returns (True, answer_text) on success, or (False, friendly_message).
     """
     expression = expression.strip()
     if len(expression) > MAX_EXPRESSION_LENGTH:
-        return False, f"Keep each question under {MAX_EXPRESSION_LENGTH} characters."
+        return False, f"Keep each equation under {MAX_EXPRESSION_LENGTH} characters."
     try:
         tree = ast.parse(expression, mode="eval")
         value = evaluate(tree, values)
     except ZeroDivisionError:
         return False, "Cannot divide by zero"
     except SyntaxError:
-        return False, "This question is not complete. Check the brackets and signs."
+        return False, "This equation is not complete. Check the brackets and signs."
     except RecursionError:
-        return False, "This question has too many brackets inside brackets."
+        return False, "This equation has too many brackets inside brackets."
     except OverflowError:
         return False, "The answer is too large to show."
     except (ValueError, TypeError) as error:
