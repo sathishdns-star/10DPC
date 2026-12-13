@@ -1,0 +1,28 @@
+{
+  "subject": "A middle-aged Chettinad woman in a plain cream cotton saree with a thin maroon border, kneeling on the floor and drawing a large white rice-flour pulli kolam with her thumb and index finger",
+  "setting": {
+    "place": "Central open courtyard (muttram) of a Chettinad mansion in Karaikudi, Sivaganga district, Tamil Nadu. Carved teak pillars, Athangudi tiled floor, lime-plastered walls",
+    "era": "Present day, in a family house built in the 1930s and still lived in",
+    "time_of_day": "Pre-dawn, first light around 5:30 AM, during the Margazhi month"
+  },
+  "lighting": "Cool blue pre-dawn light from the open sky above the courtyard, with one brass kuthuvilakku oil lamp glowing warm on the floor beside her. No electric lights in frame",
+  "camera": {
+    "shot": "medium wide",
+    "lens": "35mm, natural perspective",
+    "angle": "high angle looking down into the courtyard"
+  },
+  "palette": ["oxide red Athangudi tile", "lime-white walls", "deep teak brown", "dawn blue", "brass yellow"],
+  "style": "Documentary realism, soft film grain, natural colour. No HDR, no fantasy glow",
+  "aspect_ratio": "9:16",
+  "avoid": [
+    "generic sari or bridal wear",
+    "Thanjavur or Brihadeeswarar temple gopuram",
+    "Taj Mahal, saffron overlays or flag imagery",
+    "tourist postcard framing",
+    "halos, mandala overlays, sparkle effects",
+    "electric lights, neon, modern furniture, plastic chairs",
+    "crowds, visible text, logos, watermarks",
+    "distorted hands or extra fingers",
+    "exaggerated bindi or jewellery glamour"
+  ]
+}
