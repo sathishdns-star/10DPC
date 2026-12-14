@@ -15,3 +15,5 @@ langchain-community
 streamlit
 openai
 my_custom_module
+faiss-cpu
+langchain-huggingface
