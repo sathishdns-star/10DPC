@@ -1,0 +1,117 @@
+What is an LLM (Large Language Model)?
+An LLM stands for Large Language Model. It is a type of Artificial Intelligence (AI) model trained on enormous amounts of text and other language data so that it can understand, process, generate and respond to human language.
+
+In simple English:
+
+An LLM is an AI system that learns patterns in human language and uses those patterns to answer questions, write content, explain concepts, summarize information, generate code and perform many other language-related tasks.
+
+For example, when you ask ChatGPT:
+1. Explain Agile in simple English.
+2. Write a Python program.
+3. Summarize a 50-page document.
+4. Create a business proposal.
+5. Translate English into Tamil.
+An LLM is the core technology that makes these interactions possible.
+
+1. WHAT DOES LLM ACTUALLY MEAN?
+
+Let's break down the three words.
+
+Large:
+Trained using enormous amounts of data and a large number of model parameters.
+
+Language:
+Works with human languages, such as English, Tamil, French, etc.
+
+Model:
+A mathematical system that learns patterns from data.
+
+An LLM learns relationships between words, sentences, concepts and contexts.
+
+Example:
+
+Input: "India's capital city is ____"
+
+The LLM processes the context and predicts the most likely continuation.
+
+Output: "New Delhi"
+
+This is a simplified example of how an LLM works.
+
+2. HOW DOES AN LLM WORK?
+
+There are five important stages to understand.
+
+Stage 1: Data Collection
+
+The model is trained using large datasets containing books, articles, websites, code and other text.
+
+Stage 2: Training
+
+The model learns language patterns, relationships and contextual information by processing training examples.
+
+Stage 3: Tokenization
+
+Text is broken into smaller units called tokens. Tokens can represent words, parts of words or punctuation.
+
+Stage 4: Processing
+
+The Transformer architecture uses mechanisms such as attention to understand relationships between tokens and their context.
+
+Stage 5: Response Generation
+
+The model predicts and generates tokens sequentially to produce a meaningful response.
+
+3. WHAT IS THE TRANSFORMER ARCHITECTURE?
+
+This is one of the most important concepts in understanding modern LLMs.
+
+The Transformer architecture was introduced in the 2017 research paper "Attention Is All You Need".
+
+Its most important innovation is a mechanism called Self-Attention.
+
+Imagine this sentence:
+
+"The animal didn't cross the road because it was tired."
+
+To understand the sentence, the model needs to understand that "it" refers to "the animal".
+
+Self-attention helps the model identify relationships between different words in the sentence.
+
+It helps LLMs understand context rather than simply processing individual words.
+
+4. POPULAR LLMS IN THE MARKET
+
+Here are some well-known LLM families and their developers.
+
+1. GPT – OpenAI
+Powers ChatGPT. Used for reasoning, writing, coding, analysis and multimodal tasks.
+
+2. Claude – Anthropic
+Known for writing, coding, document analysis and complex reasoning.
+
+3. Gemini – Google
+Supports text, images, audio, video and other multimodal capabilities.
+
+4. Llama – Meta
+A family of openly available model weights that developers can use and customize under their respective licences.
+
+5. Mistral – Mistral AI
+Develops efficient language models, including open-weight models.
+
+5. IMPORTANT CONCEPTS ASSOCIATED WITH LLMS
+
+If you want to become an AI professional, these are the concepts you should understand.
+1. LLM – Large Language Model.
+2. NLP – Natural Language Processing.
+3. Token – A small unit of text processed by a model.
+4. Parameters – Learned numerical values inside the model.
+5. Transformer – Architecture used by many modern LLMs.
+6. Attention – Helps understand relationships between tokens.
+7. Context Window – Amount of information a model can process in a given context.
+8. Prompt Engineering – Giving effective instructions to an AI model.
+9. Fine-tuning – Further training a model for a specific task.
+10. Embeddings – Numerical representations of information.
+11. RAG – Retrieval-Augmented Generation; retrieves external information to support responses.
+12. Hallucination – When an AI produces incorrect or fabricated information.
+13. Inference – Using a trained model to generate a response.

@@ -17,3 +17,4 @@ openai
 my_custom_module
 faiss-cpu
 langchain-huggingface
+rank-bm25
