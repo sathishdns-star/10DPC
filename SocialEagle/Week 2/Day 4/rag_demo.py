@@ -7,7 +7,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
 
 #The input
-question = "What is a token?"
+question = "what are the LLM?"
 
 #Step 1: Load the text file
 
