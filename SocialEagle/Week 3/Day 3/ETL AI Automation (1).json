@@ -1,0 +1,188 @@
+{
+  "name": "ETL AI Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "File Upload",
+        "formDescription": "Upload Student Data",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "File Upload",
+              "fieldType": "file"
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        -672,
+        -240
+      ],
+      "id": "70b6e467-a436-4b4b-89d6-d5a56fa90029",
+      "name": "CSV Upload",
+      "webhookId": "be5259c6-1bb5-4579-9cfd-fba7bdd457fd"
+    },
+    {
+      "parameters": {
+        "binaryPropertyName": "File_Upload",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -448,
+        -240
+      ],
+      "id": "87ed249c-15c1-4e36-a9f1-4feba6937d72",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Clean this student enrollment row and return ONLY a JSON object.\n\nRow data: {{ JSON.stringify($json) }}\n\nRules:\n - Name: Title Case (Manoj K)\n - Email: if valid is set INVALID_EMAIL\n - Phone: if less than 10 digits set MISSING\n - Course: only Python or Machine Learning or Data Science\n - Feed_paid: yes/Yes = true, no/No = false\n - City: Title Case, empty = UNKNOWN\n - Enrolled_Date: convert to YYYY-MM-DD\n\nReturn ONLY raw JSON. No explanation. No markdown",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -224,
+        -240
+      ],
+      "id": "788e81a8-a44d-45e8-a224-fa6a073ca09a",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -320,
+        -64
+      ],
+      "id": "ea73932d-3f12-4e9a-9986-117135747764",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "B4DhFKXWk2NAkWJn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nconst cleanedData = [];\n\nfor (const item of items) {\n  try {\n    let data = item.json;\n\n    // Step 1: Parse AI output if it is a string\n    if (typeof data === \"string\") {\n      data = JSON.parse(data);\n    }\n\n    // Handle AI response wrapped in output field\n    if (data.output) {\n      if (typeof data.output === \"string\") {\n        data = JSON.parse(\n          data.output.replace(/```json|```/g, \"\").trim()\n        );\n      } else {\n        data = data.output;\n      }\n    }\n\n    // Step 2: Clean text fields\n    const cleanText = (value) =>\n      value == null ? \"\" : String(value).trim();\n\n    const student = {\n      Student_ID: cleanText(data.Student_ID),\n      Name: cleanText(data.Name),\n      Email: cleanText(data.Email).toLowerCase(),\n      Phone: cleanText(data.Phone),\n      Course: cleanText(data.Course),\n      Fee_Paid: data.Fee_Paid === true ||\n                String(data.Fee_Paid).toLowerCase() === \"true\",\n      City: cleanText(data.City),\n      Enrolled_Date: cleanText(data.Enrolled_Date)\n    };\n\n    // Step 3: Validate fields\n    const errors = [];\n\n    if (!student.Student_ID) {\n      errors.push(\"Missing Student ID\");\n    }\n\n    if (!student.Name) {\n      errors.push(\"Missing Name\");\n    }\n\n    // Email validation\n    const emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\n    if (!emailRegex.test(student.Email)) {\n      errors.push(\"Invalid Email\");\n    }\n\n    // Phone validation (10-digit Indian mobile)\n    const phoneRegex = /^[6-9]\\d{9}$/;\n\n    if (!phoneRegex.test(student.Phone)) {\n      errors.push(\"Invalid Phone Number\");\n    }\n\n    if (!student.Course) {\n      errors.push(\"Missing Course\");\n    }\n\n    if (!student.City) {\n      errors.push(\"Missing City\");\n    }\n\n    // Date validation\n    const dateRegex = /^\\d{4}-\\d{2}-\\d{2}$/;\n\n    if (\n      !dateRegex.test(student.Enrolled_Date) ||\n      !Number.isFinite(Date.parse(student.Enrolled_Date)) ||\n      new Date(student.Enrolled_Date).toISOString().slice(0, 10)\n        !== student.Enrolled_Date\n    ) {\n      errors.push(\"Invalid Enrollment Date\");\n    }\n\n    // Step 4: Add validation status\n    student.Is_Valid = errors.length === 0;\n    student.Validation_Errors = errors;\n\n    cleanedData.push({\n      json: student\n    });\n\n  } catch (error) {\n    cleanedData.push({\n      json: {\n        Is_Valid: false,\n        Validation_Errors: [\n          \"JSON Parsing Error: \" + error.message\n        ]\n      }\n    });\n  }\n}\n\nreturn cleanedData;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        128,
+        -240
+      ],
+      "id": "379e498c-dda3-47df-b603-ebe9b3b7e349",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        352,
+        -240
+      ],
+      "id": "f8e97208-19fc-46de-b72d-db906b83832b",
+      "name": "Convert to File"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "CSV Upload": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "8f6aaf33-3691-4a3a-b628-9886b0a8538e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "94935a8a2013576d3f760cd71d93f0384d8e933822b851bc1d484738f2b9591f"
+  },
+  "nodeGroups": [],
+  "id": "u67ULkw0zkc0mNJl",
+  "tags": []
+}
