@@ -1,0 +1,41 @@
+Hi, I am Sathish. This is my Week 3 Day 4 submission. I have two n8n assignments: a Slack Recipe Bot, and Google Sheets to Gmail. I built both with help from Claude.
+
+ASSIGNMENT 8: SLACK RECIPE BOT
+
+Checkpoint 1: The problem
+When I want to cook something, I need to know what to buy. So here I type a dish name in Slack, AI works out the ingredients, and the list comes back in the same channel. Everything happens inside Slack.
+
+Checkpoint 2: Credentials first
+I created a Slack app with a bot, gave it permission to read and send messages, and invited it to my test channel. My Slack and OpenAI keys are only inside n8n credentials.
+
+Checkpoint 3: The workflow
+Slack Trigger starts when a message comes in. A Filter allows only human messages. I added this because otherwise the bot will keep replying to itself. Edit Fields captures the recipe name and the channel. The IF node checks whether there is a name. Then the Basic LLM Chain asks OpenAI for a short bulleted list, with approximate quantities for four people. The Code node formats it neatly, and the Slack node sends it to the same channel.
+
+Checkpoint 4: Testing
+I typed Tandoori Naan and got 15 items. I typed some random letters, and the bot asked me to try again with a dish name. I typed only question marks, and it asked for a dish name without even calling the AI.
+
+Checkpoint 5: Issue I faced
+The first live test failed with the error "not in channel". The token I had saved was from a different bot, and that bot was not in the channel. Once it was added, the reply came.
+
+ASSIGNMENT 9: GOOGLE SHEETS TO GMAIL
+
+Checkpoint 1: The problem
+Here the data is in a Google Sheet, and somebody needs it as an email. I did not want to write that email by hand. So the workflow reads the sheet, writes the email and sends it.
+
+Checkpoint 2: Credentials first
+I connected Google Sheets and Gmail in n8n, and tested with my own sheet and my own inbox.
+
+Checkpoint 3: The workflow
+Manual Trigger starts it. Edit Fields holds the email address, so I can send it to anyone by changing one place. Google Sheets, Get Rows, reads the data. The Code node builds the subject and the body. The IF node checks whether there is any data, and Gmail sends the email.
+
+Checkpoint 4: Testing
+My sheet had 8 made-up students, with one blank row and one missing status. I received one clean email with a subject, a summary line and a table of name, course and status. It is not raw data. Then I tried an empty sheet. The workflow stopped, and no blank email was sent.
+
+Checkpoint 5: Issues I faced
+First I got a "Forbidden" error, because the Google Sheets API was switched off in Google Cloud. Then n8n could not find the sheet tab, so I selected it by name.
+
+WHAT I AM SUBMITTING
+Both workflows are on GitHub as JSON files, without any keys. My videos are posted in WhatsApp and in the Skool community.
+
+WHAT I LEARNT
+Getting the normal case to work is the easy part. The real work is deciding what should happen when the name is wrong, or when the sheet is empty. That is my biggest learning. Thank you.

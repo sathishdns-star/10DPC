@@ -1,0 +1,30 @@
+Week 3 Day 4: Assignment 8 - n8n Slack Recipe Bot ✅
+
+1) Assignment Objective
+To build an n8n workflow that works fully inside Slack. I type a dish name in a channel, the AI works out the ingredients, and the bot replies with the list in the same channel.
+
+2) Requirements
+• Start the workflow from a Slack message (Slack Trigger)
+• Read the recipe name and pass it to the AI (Edit Fields)
+• Use an AI node to make the list of ingredients (Basic LLM Chain with OpenAI)
+• Reply in the same Slack channel (Slack Send Message)
+• If the name is unclear or empty, ask the user to try again
+
+Result: "Tandoori Naan" got a full ingredients list. "asdfgh qwerty" and "???" got a polite "please try again".
+
+3) Issues handled
+• Endless loop: the bot could reply to its own messages, so I added a Filter to let only human messages through
+• not_in_channel error: the saved token belonged to a different bot which was not in the channel. Adding that bot to the channel fixed it
+• Empty names: an IF node stops them before the AI, so no credit is used
+• Unclear names: the AI must answer UNCLEAR, and the Code node turns that into a "try again" message
+
+4) What I have learnt
+• How Slack sends a message to n8n through a webhook
+• A bot can only reply in a channel it has joined
+• AI output should be checked and formatted before the user sees it
+• An error message usually points to the exact step to look at
+
+5) GitHub link
+https://github.com/sathishdns-star/10DPC/tree/main/SocialEagle/Week%203/Day%204
+
+The video is made from real screenshots of my workflow and my Slack tests. I used Claude to help me build this.

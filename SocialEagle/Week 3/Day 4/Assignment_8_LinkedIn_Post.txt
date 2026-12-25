@@ -1,0 +1,53 @@
+=== POST ===
+
+What happens when a bot replies to its own message? 🤔
+
+It replies again. And again. Forever.
+
+That was my first lesson while building a Slack recipe bot in n8n.
+
+New to n8n? It links your apps and does the routine work for you. Each robot in the picture is one step.
+
+You type a dish name in Slack. The bot replies with the ingredients.
+
+1️⃣ Listen: Slack Trigger hears every new message.
+
+2️⃣ Filter: only people get through. Bots are stopped, so there is no endless loop.
+
+3️⃣ Check: no dish name? Skip the AI and save the credit.
+
+4️⃣ Ask: OpenAI lists the ingredients. If it is not a dish, it must say UNCLEAR.
+
+5️⃣ Reply: the answer goes back to the same channel.
+
+I typed "Tandoori Naan" and got 15 items. I typed "asdfgh qwerty" and got a polite "please try again".
+
+The AI part was one step. Most of the other steps handle what can go wrong.
+
+Watch the 8 robots do it below 👇
+
+What is one question your team asks again and again that a bot could answer?
+
+Poster made with Gemini and Claude. Claude also helped me build the workflow.
+
+#n8n #AIAutomation #GenerativeAI
+
+[Type @ and tag: Manojkumar Vasudevan, Thirumurugan R]
+
+
+=== FIRST COMMENT ===
+
+For anyone who wants to build it, here is the full n8n flow:
+
+Slack Trigger → Filter → Edit Fields → IF
+
+Name found: Basic LLM Chain (OpenAI) → Code → Slack
+No name: Edit Fields ("please type a dish name") → Slack
+
+The workflow file is here, you can import it into n8n:
+https://github.com/sathishdns-star/10DPC/tree/main/SocialEagle/Week%203/Day%204
+
+
+=== ALT TEXT ===
+
+Animated comic poster titled "How my Slack recipe bot works". Eight robots each do one job: hear a new Slack message, stop bots, keep only the dish name, check there is a name, list the ingredients with OpenAI, turn an unclear answer into a kind reply, ask for a dish name, and reply in the same channel. Results: "Tandoori Naan" gets 15 items, "asdfgh qwerty" gets "Try again", and "???" gets "Which dish?". Last line: "Good name, bad name or no name: everyone gets a reply."

@@ -1,0 +1,30 @@
+Week 3 Day 4: Assignment 9 - n8n Google Sheets to Gmail ✅
+
+1) Assignment Objective
+To build an n8n workflow that reads data from a Google Sheet, turns it into a clean email and sends it through Gmail, without writing the email by hand.
+
+2) Requirements
+• Read the data from a Google Sheet (Google Sheets, Get Rows)
+• Build a clear subject and message body (Code node)
+• Send it through Gmail to any address I choose (Edit Fields + Gmail)
+• Keep the email readable, not a raw data dump
+• If the sheet is empty, do not send a blank email (IF node)
+
+Result: 8 students in the sheet → 1 clean summary email with a table. Empty sheet → no email sent.
+
+3) Issues handled
+• "Forbidden" error: the Google Sheets API was switched off in Google Cloud. Switching it on fixed it
+• "Sheet with ID gid=0 not found": the tab had a different ID, so I chose the tab by name
+• Empty sheet: "Always Output Data" is on, so the empty result still reaches the IF check and stops there
+• Blank row and missing status: the blank row is skipped, and a missing status shows as "Not filled in"
+
+4) What I have learnt
+• How n8n connects to Google through its own API settings
+• An empty result can stop a workflow silently, so it has to be handled on purpose
+• It is better to test with untidy data, not only perfect data
+• Keep the email address in one node, so there is only one place to change it
+
+5) GitHub link
+https://github.com/sathishdns-star/10DPC/tree/main/SocialEagle/Week%203/Day%204
+
+The student names are made up. The video is made from real screenshots of my workflow. I used Claude to help me build this.

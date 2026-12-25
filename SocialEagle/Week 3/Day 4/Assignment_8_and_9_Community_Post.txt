@@ -1,0 +1,58 @@
+Week 3 Day 4: n8n Assignments 8 and 9 ✅
+
+━━━━━━━━━━━━━━━━━━━━
+🍳 ASSIGNMENT 8: SLACK RECIPE BOT
+━━━━━━━━━━━━━━━━━━━━
+
+1) Assignment Overview
+I type a dish name in Slack, AI works out the ingredients, and the bot replies with the list in the same channel. Everything happens inside Slack.
+
+2) Requirements
+• Slack Trigger: start from a Slack message
+• Edit Fields: capture the recipe name
+• Basic LLM Chain (OpenAI): make the ingredients list
+• Code: format the reply neatly
+• Slack: reply in the same channel
+• Unclear or empty name: ask the user to try again
+
+Output: "Paneer Butter Masala" and "Tandoori Naan" got full lists. "asdfgh qwerty" and "???" got a polite "please try again".
+
+3) Issues Handled
+• Endless loop: a bot can reply to its own message, so a Filter allows only human messages
+• not_in_channel error: the token was from a different bot which was not in the channel. Adding that bot fixed it
+• Empty name: an IF node stops it before the AI, so no credit is used
+
+4) Lessons Learnt
+• A bot can reply only in a channel it has joined
+• AI output should be checked before the user sees it
+
+━━━━━━━━━━━━━━━━━━━━
+📧 ASSIGNMENT 9: GOOGLE SHEETS TO GMAIL
+━━━━━━━━━━━━━━━━━━━━
+
+1) Assignment Overview
+The workflow reads a Google Sheet, builds a clean email and sends it through Gmail. I don't write the email by hand.
+
+2) Requirements
+• Manual Trigger: start the workflow
+• Google Sheets (Get Rows): read the data
+• Code: build a clear subject and a readable body
+• Gmail: send it to any address I choose
+• Empty sheet: do not send a blank email
+
+Output: 8 made-up students in the sheet → 1 summary email with a table. Empty sheet → no email.
+
+3) Issues Handled
+• "Forbidden" error: the Google Sheets API was switched off in Google Cloud. Switching it on fixed it
+• Sheet tab not found: I selected the tab by name instead of its ID
+• Empty sheet: "Always Output Data" is on, so the IF node can still check it and stop
+
+4) Lessons Learnt
+• An empty result can stop a workflow silently, so it has to be handled on purpose
+• Test with untidy data, not only perfect data
+
+━━━━━━━━━━━━━━━━━━━━
+🔗 GitHub (workflows and videos)
+https://github.com/sathishdns-star/10DPC/tree/main/SocialEagle/Week%203/Day%204
+
+The videos are made from real screenshots of my workflows. Built with help from Claude.

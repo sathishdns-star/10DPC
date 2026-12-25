@@ -1,0 +1,296 @@
+{
+  "name": "Assignment 9 - Google Sheets to Gmail",
+  "nodes": [
+    {
+      "id": "62df5694-ffd2-51af-9d29-278999a0ac29",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "bd2436ac-97ae-5c5f-9e36-37fae1713f26",
+      "name": "Choose Recipient",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6b1b9977-c41c-57a9-9445-ae3922050fde",
+              "name": "sendTo",
+              "value": "your-email@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b141e6b7-72c5-54ae-ac29-49875374b0e5",
+      "name": "Get Rows from Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sheet1"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true
+    },
+    {
+      "id": "48bc7e67-085a-5c3d-b72d-696e1118e77d",
+      "name": "Build Subject and Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Build ONE clean email from all the sheet rows\nconst clean = (v) => String(v ?? '').trim();\nconst esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n// Find a column by name, ignoring capitals and extra spaces\nconst get = (row, col) => {\n  const key = Object.keys(row).find((k) => k.trim().toLowerCase() === col);\n  return key ? clean(row[key]) : '';\n};\n\n// Read the rows and drop the blank ones\nconst rows = $input.all()\n  .map((i) => ({ name: get(i.json, 'name'), course: get(i.json, 'course'), status: get(i.json, 'status') }))\n  .filter((r) => r.name || r.course || r.status);\n\n// Nothing to report: tell the IF node to stop, so no blank email goes out\nif (rows.length === 0) {\n  return [{ json: { hasData: false, reason: 'No rows with Name, Course or Status were found in the sheet.' } }];\n}\n\n// Count each status for the summary line\nconst counts = {};\nfor (const r of rows) {\n  r.status = r.status || 'Not filled in';\n  counts[r.status] = (counts[r.status] || 0) + 1;\n}\nconst summary = Object.entries(counts).map(([s, n]) => `${n} ${s}`).join(', ');\nconst date = $now.setZone('Asia/Kolkata').toFormat('dd LLL yyyy');\nconst people = rows.length === 1 ? '1 student' : `${rows.length} students`;\n\nconst td = 'padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:left;';\nconst th = 'padding:10px 12px;background:#1f3a5f;color:#ffffff;text-align:left;';\nconst tableRows = rows.map((r) =>\n  `<tr><td style=\"${td}\">${esc(r.name || '-')}</td><td style=\"${td}\">${esc(r.course || '-')}</td><td style=\"${td}\"><b>${esc(r.status)}</b></td></tr>`\n).join('');\n\nconst subject = `Course Status Summary: ${people} (${date})`;\nconst body = `<div style=\"font-family:Arial,sans-serif;font-size:15px;color:#1f2937;max-width:600px;\">\n<p>Hi,</p>\n<p>Here is the latest data from the sheet, as of ${date}.</p>\n<p><b>${people}:</b> ${esc(summary)}</p>\n<table style=\"border-collapse:collapse;width:100%;font-size:14px;\">\n<tr><th style=\"${th}\">Name</th><th style=\"${th}\">Course</th><th style=\"${th}\">Status</th></tr>\n${tableRows}\n</table>\n<p>Regards,<br>Your Automation Bot</p>\n</div>`;\n\nreturn [{ json: { hasData: true, subject, body, rowCount: rows.length } }];"
+      }
+    },
+    {
+      "id": "53d3608c-f3b7-5fe7-a1f0-f5ae9390bcd1",
+      "name": "Does the Sheet Have Data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "ccc9bcb2-59ad-5614-b623-8d824c86c432",
+              "leftValue": "={{ $json.hasData }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b69da4bd-09d6-58da-a313-14e2d74b7a75",
+      "name": "Send Email with Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1140,
+        200
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Choose Recipient').first().json.sendTo }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Your Automation Bot"
+        }
+      },
+      "webhookId": "7d0f7c1e-52a8-4b0e-9c55-gmailsend009"
+    },
+    {
+      "id": "fa57bb99-0721-5d2e-a685-ebd9b2a9fe2f",
+      "name": "Sheet Is Empty - No Email Sent",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1140,
+        420
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "7d33a557-6bd3-5908-9f79-dab255fe10d1",
+      "name": "Note Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -140
+      ],
+      "parameters": {
+        "width": 1400,
+        "height": 130,
+        "color": 4,
+        "content": "## Assignment 9: Google Sheets to Gmail\nReads the rows from a sheet, writes one clean summary email, and sends it to the address you choose."
+      }
+    },
+    {
+      "id": "083b7f4f-ffa1-5cd1-a237-c64ab4421557",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        20
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 250,
+        "color": 7,
+        "content": "### 1. Start\n**Manual Trigger** starts the run.\n**Edit Fields** holds the address the email goes to. Change it here only."
+      }
+    },
+    {
+      "id": "df104720-21c7-5bc0-a27d-173df64066f1",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        20
+      ],
+      "parameters": {
+        "width": 200,
+        "height": 250,
+        "color": 7,
+        "content": "### 2. Read the data\nGets all rows. *Always Output Data* is on, so an empty sheet still reaches the check."
+      }
+    },
+    {
+      "id": "58a538ad-c5b9-5be3-adfb-a83b281e4602",
+      "name": "Note 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        20
+      ],
+      "parameters": {
+        "width": 400,
+        "height": 250,
+        "color": 7,
+        "content": "### 3. Build and check\n**Code** drops blank rows and builds the subject and body.\n**IF** asks: is there anything to send?"
+      }
+    },
+    {
+      "id": "9d45b0cd-b81e-57d2-85d8-f235cf5342f2",
+      "name": "Note 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        20
+      ],
+      "parameters": {
+        "width": 320,
+        "height": 160,
+        "color": 7,
+        "content": "### 4. Send or stop\nData: Gmail sends one email.\nEmpty: the run ends with no email."
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Choose Recipient",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose Recipient": {
+      "main": [
+        [
+          {
+            "node": "Get Rows from Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Rows from Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Build Subject and Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Subject and Body": {
+      "main": [
+        [
+          {
+            "node": "Does the Sheet Have Data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Does the Sheet Have Data?": {
+      "main": [
+        [
+          {
+            "node": "Send Email with Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet Is Empty - No Email Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
